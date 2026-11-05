@@ -19,7 +19,8 @@ Este repositorio contiene la **Administración** que alimenta al **Core** del pr
 
 - **Laravel 12** (PHP 8.2+) con arquitectura **MVC**
 - **SQLite** por defecto (también funciona con **MySQL**, cambiando el `.env`)
-- Vistas **Blade** + **Bootstrap 5** (incluido en `public/css`, no depende de un CDN)
+- Vistas **Blade** + **Vue 3** (componente del dropdown en cascada) + **Bootstrap 5**
+  (Vue y Bootstrap están incluidos en `public/js` y `public/css`, no dependen de un CDN)
 - **Docker** para el despliegue
 
 ## Módulos de la administración
@@ -72,7 +73,7 @@ Todo el Core depende del pesaje. Un error de digitación (por ejemplo `3560` en 
 - Ninguna clave foránea se escribe a mano: raza, lote, alimento y tipo de medicamento se eligen en un `<select>` (componente `resources/views/components/select.blade.php`).
 - **Dropdown en cascada Lote → Animal** al registrar un pesaje (igual que país → provincia → ciudad):
   1. Se elige el **lote**.
-  2. JavaScript llama a `GET /admin/lots/{lote}/animals` (`WeighingController@animalsByLot`), que responde en JSON.
+  2. Un componente **Vue 3** (`resources/views/admin/weighings/form.blade.php`) llama a `GET /admin/lots/{lote}/animals` (`WeighingController@animalsByLot`), que responde en JSON.
   3. El dropdown de **animales** se llena solo con los animales activos de ese lote.
   4. El servidor vuelve a comprobar que el animal pertenezca al lote antes de guardar.
 
@@ -93,7 +94,10 @@ resources/views/                 → Vistas Blade (V)
 database/migrations/             → Las 13 tablas del diagrama entidad-relación
 database/seeders/                → Datos de ejemplo del Documento de Análisis (NOV-015)
 routes/web.php                   → Rutas
+public/js/vue.global.prod.js     → Vue 3
 ```
+
+📘 **Guía completa para la defensa:** [`docs/GUIA_DEFENSA.md`](docs/GUIA_DEFENSA.md)
 
 ---
 
