@@ -43,7 +43,17 @@ class Animal extends Model
 
     public function treatments(): HasMany
     {
-        return $this->hasMany(Treatment::class);
+        return $this->hasMany(Treatment::class)->orderBy('applied_at');
+    }
+
+    public function sale()
+    {
+        return $this->hasOne(Sale::class);
+    }
+
+    public function isActive(): bool
+    {
+        return in_array($this->status, [self::STATUS_FATTENING, self::STATUS_READY], true);
     }
 
     /** Último peso registrado (o el peso de ingreso si aún no tiene pesajes). */
