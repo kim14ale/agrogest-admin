@@ -26,6 +26,14 @@ class AnimalController extends Controller
         return view('admin.animals.index', ['items' => $items, 'gdp' => $gdp, 'lots' => Lot::orderBy('code')->get()]);
     }
 
+    /** Ficha del animal: todos los cálculos del Core para un animal. */
+    public function show(Animal $animal)
+    {
+        $animal->load(['breed', 'lot.feed', 'weighings', 'treatments.medicine']);
+
+        return view('core.animal', ['s' => $this->core->summary($animal), 'animal' => $animal]);
+    }
+
     public function create()
     {
         return view('admin.animals.form', $this->formData(new Animal(['status' => Animal::STATUS_FATTENING])));
