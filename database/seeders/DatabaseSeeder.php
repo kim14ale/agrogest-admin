@@ -11,11 +11,18 @@ use App\Models\Medicine;
 use App\Models\Parameter;
 use App\Models\Role;
 use App\Models\User;
+use App\Models\Treatment;
 use App\Models\Weighing;
+use App\Models\Feeding;
+use Illuminate\Support\Carbon;
 use Illuminate\Database\Seeder;
 
 /**
  * Datos iniciales. Coinciden con el ejemplo del Documento de Análisis (novillo NOV-015).
+ *
+ * Las fechas son RELATIVAS A HOY: el animal ingresó hace 45 días y su último pesaje
+ * es de hoy. Así, el día que se presente el sistema, el Core da los mismos números
+ * del documento (GDP 0.81, ración 31.2 kg, ICS 1.95, IEE 85.0, faltan 117 días).
  */
 class DatabaseSeeder extends Seeder
 {
@@ -28,7 +35,8 @@ class DatabaseSeeder extends Seeder
         ])->mapWithKeys(fn ($r) => [$r[0] => Role::create(['code' => $r[0], 'name' => $r[1], 'description' => $r[2]])]);
 
         $admin = User::create(['first_name' => 'Kim', 'last_name' => 'Ramos', 'email' => 'admin@agrogest.com', 'password' => 'Admin2026*', 'role_id' => $roles['admin']->id]);
-        User::create(['first_name' => 'Luis', 'last_name' => 'Vega', 'email' => 'vet@agrogest.com', 'password' => 'Vet2026*', 'role_id' => $roles['vet']->id]);
+        $vet = User::create(['first_name' => 'Luis', 'last_name' => 'Vega', 'email' => 'vet@agrogest.com', 'password' => 'Vet2026*', 'role_id' => $roles['vet']->id]);
+        $operator = User::create(['first_name' => 'Pedro', 'last_name' => 'Díaz', 'email' => 'operario@agrogest.com', 'password' => 'Op2026*', 'role_id' => $roles['operator']->id]);
 
         foreach (['Brahman' => 'Cebú, resistente al calor', 'Angus' => 'Carne de alta calidad', 'Charolais' => 'Gran tamaño y rápido crecimiento'] as $n => $d) {
             Breed::create(['name' => $n, 'description' => $d]);
@@ -41,17 +49,19 @@ class DatabaseSeeder extends Seeder
         $silage = Feed::create(['name' => 'Ensilaje de maíz', 'dry_matter_pct' => 30, 'cost_per_kg' => 0.035, 'stock_kg' => 25000]);
         $mix = Feed::create(['name' => 'Balanceado de engorde', 'dry_matter_pct' => 88, 'cost_per_kg' => 0.35, 'stock_kg' => 4000]);
 
-        $l1 = Lot::create(['code' => 'L-01', 'name' => 'Corral norte', 'capacity' => 20, 'feed_id' => $mix->id]);
+        $l1 = Lot::create(['code' => 'L-01', 'name' => 'Corral norte', 'capacity' => 20, 'feed_id' => $silage->id]);
         $l2 = Lot::create(['code' => 'L-02', 'name' => 'Corral sur', 'capacity' => 20, 'feed_id' => $silage->id]);
         Lot::create(['code' => 'L-03', 'name' => 'Corral de cuarentena', 'capacity' => 2, 'feed_id' => $silage->id]);
 
+        // [nombre, tipo, dosis/kg, dosis máx, intervalo mín, días de retiro, costo/ml, stock]
         foreach ([
             ['Ivermectina 1 %', 'Antiparasitario', 0.1, 50, 30, 28, 0.08, 1250],
-            ['Oxitetraciclina LA', 'Antibiótico', 0.2, 100, 7, 21, 0.12, 800],
+            ['Ceftiofur 5 %', 'Antibiótico', 0.02, 20, 1, 4, 1.368, 200],
+            ['Oxitetraciclina LA', 'Antibiótico', 0.1, 50, 3, 28, 0.12, 800],
             ['Meloxicam 2 %', 'Antiinflamatorio', 0.025, 15, 3, 15, 0.30, 300],
             ['Complejo B', 'Vitamina', 0.02, 20, 15, 0, 0.05, 500],
-        ] as [$n, $t, $d, $m, $i, $w, $c, $s]) {
-            Medicine::create(['name' => $n, 'type' => $t, 'dose_per_kg' => $d, 'max_dose' => $m, 'min_interval_days' => $i, 'withdrawal_days' => $w, 'unit_cost' => $c, 'stock' => $s]);
+        ] as [$n, $t, $d, $m, $i, $w, $c, $st]) {
+            Medicine::create(['name' => $n, 'type' => $t, 'dose_per_kg' => $d, 'max_dose' => $m, 'min_interval_days' => $i, 'withdrawal_days' => $w, 'unit_cost' => $c, 'stock' => $st]);
         }
 
         foreach ([
@@ -64,25 +74,52 @@ class DatabaseSeeder extends Seeder
             Parameter::create(['key' => $k, 'value' => $v, 'description' => $d]);
         }
 
-        // Animal del ejemplo del informe: NOV-015
-        $brahman = Breed::where('name', 'Brahman')->first();
-        $nov015 = Animal::create(['tag_number' => 'NOV-015', 'sex' => 'Macho', 'entry_date' => '2026-09-05', 'entry_weight' => 320, 'purchase_cost' => 560, 'target_weight' => 450, 'breed_id' => $brahman->id, 'lot_id' => $l2->id]);
-        foreach ([['2026-09-20', 332], ['2026-10-05', 345], ['2026-10-20', 356]] as [$d, $w]) {
-            Weighing::create(['animal_id' => $nov015->id, 'weighed_at' => $d, 'weight_kg' => $w, 'user_id' => $admin->id]);
-        }
+        // Línea de tiempo relativa a hoy: ingreso = hoy − 45 días.
+        $entry = Carbon::today()->subDays(45);
+        $day = fn (int $d) => $entry->copy()->addDays($d)->toDateString();
 
-        $others = [
+        // [arete, raza, lote, peso de ingreso, [día, peso]...]
+        $animals = [
+            ['NOV-015', 'Brahman', $l2, 320, [[15, 332], [30, 345], [45, 356]]],  // animal del ejemplo
             ['NOV-011', 'Brahman', $l2, 320, [[15, 334], [30, 348], [45, 362]]],
             ['NOV-012', 'Brahman', $l2, 310, [[15, 323], [30, 336], [45, 349]]],
-            ['NOV-022', 'Angus', $l2, 309, [[15, 316], [30, 324], [45, 331]]],
-            ['NOV-008', 'Charolais', $l1, 407, [[15, 422], [30, 437], [45, 452]]],
-            ['NOV-019', 'Brahman', $l1, 375, [[15, 389], [30, 404], [45, 418]]],
+            ['NOV-022', 'Angus', $l2, 309, [[15, 314], [30, 319], [45, 323]]],    // engorda poco: "Vender ahora"
+            ['NOV-008', 'Charolais', $l1, 407, [[15, 422], [30, 437], [45, 452]]], // llegó a 450 kg: "Listo para venta"
+            ['NOV-019', 'Brahman', $l1, 375, [[15, 389], [30, 404], [45, 418]]],   // tratado hace 5 días: "Bloqueado por retiro"
         ];
-        foreach ($others as [$tag, $breed, $lot, $w0, $ws]) {
-            $a = Animal::create(['tag_number' => $tag, 'sex' => 'Macho', 'entry_date' => '2026-09-05', 'entry_weight' => $w0, 'purchase_cost' => round($w0 * 1.75), 'target_weight' => 450, 'breed_id' => Breed::where('name', $breed)->value('id'), 'lot_id' => $lot->id]);
-            foreach ($ws as [$days, $w]) {
-                Weighing::create(['animal_id' => $a->id, 'weighed_at' => now()->setDate(2026, 9, 5)->addDays($days)->toDateString(), 'weight_kg' => $w, 'user_id' => $admin->id]);
+        $created = [];
+        foreach ($animals as [$tag, $breed, $lot, $w0, $ws]) {
+            $a = Animal::create(['tag_number' => $tag, 'sex' => 'Macho', 'entry_date' => $day(0), 'entry_weight' => $w0,
+                'purchase_cost' => $tag === 'NOV-015' ? 560 : round($w0 * 1.75), 'target_weight' => 450,
+                'breed_id' => Breed::where('name', $breed)->value('id'), 'lot_id' => $lot->id]);
+            foreach ($ws as [$d, $w]) {
+                Weighing::create(['animal_id' => $a->id, 'weighed_at' => $day($d), 'weight_kg' => $w, 'user_id' => $operator->id]);
             }
+            $created[$tag] = $a;
+        }
+
+        // Alimento entregado cada 15 días (kg de ensilaje). Con estas cantidades,
+        // al NOV-015 le corresponden 382.5 kg de materia seca, como en el documento.
+        foreach ([[$l2, [1650, 1660, 1677.89]], [$l1, [870, 880, 883]]] as [$lot, $qs]) {
+            foreach ($qs as $i => $q) {
+                Feeding::create(['lot_id' => $lot->id, 'feed_id' => $silage->id, 'quantity_kg' => $q, 'fed_at' => $day(15 * ($i + 1)), 'user_id' => $operator->id]);
+            }
+        }
+
+        // Tratamientos: [arete, medicamento, día, diagnóstico]
+        $core = app(\App\Services\PerformanceService::class);
+        foreach ([
+            ['NOV-015', 'Ivermectina 1 %', 5, 'Desparasitación de ingreso'],
+            ['NOV-015', 'Ceftiofur 5 %', 35, 'Neumonía leve'],
+            ['NOV-019', 'Oxitetraciclina LA', 40, 'Pododermatitis'],
+        ] as [$tag, $med, $d, $diag]) {
+            $a = $created[$tag]->fresh('weighings');
+            $m = Medicine::where('name', $med)->first();
+            $applied = Carbon::parse($day($d));
+            $dose = $core->dose($core->weightAt($a, $applied), $m);
+            Treatment::create(['animal_id' => $a->id, 'medicine_id' => $m->id, 'user_id' => $vet->id, 'diagnosis' => $diag,
+                'applied_at' => $applied, 'dose_applied' => round($dose, 2), 'cost' => round($dose * $m->unit_cost, 2),
+                'withdrawal_until' => $core->withdrawalUntil($applied, $m)]);
         }
     }
 }
