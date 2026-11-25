@@ -29,6 +29,16 @@ class User extends Authenticatable
         return $this->role?->code === $code;
     }
 
+    /** Pantalla de inicio según el rol. */
+    public function homeRoute(): string
+    {
+        return match ($this->role?->code) {
+            'admin' => 'dashboard',
+            'vet' => 'performance.index',
+            default => 'feedings.index',
+        };
+    }
+
     public function getFullNameAttribute(): string
     {
         return "{$this->first_name} {$this->last_name}";

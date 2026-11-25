@@ -27,21 +27,34 @@
 <body>
 <div class="d-flex">
     <aside class="side p-3 flex-shrink-0">
-        <div class="brand px-2 mb-3">AgroGest<small>Administración · Engorde bovino</small></div>
+        <div class="brand px-2 mb-3">AgroGest<small>Engorde bovino</small></div>
         @php($r = request()->route()?->getName() ?? '')
+        @php($role = auth()->user()->role->code)
         <nav class="nav flex-column">
-            <a class="nav-link {{ $r === 'dashboard' ? 'active' : '' }}" href="{{ route('dashboard') }}">Inicio</a>
-            <div class="sec">Catálogos del Core</div>
-            <a class="nav-link {{ str_starts_with($r, 'breeds') ? 'active' : '' }}" href="{{ route('breeds.index') }}">Razas</a>
-            <a class="nav-link {{ str_starts_with($r, 'stages') ? 'active' : '' }}" href="{{ route('stages.index') }}">Etapas de engorde</a>
-            <a class="nav-link {{ str_starts_with($r, 'feeds') ? 'active' : '' }}" href="{{ route('feeds.index') }}">Alimentos</a>
-            <a class="nav-link {{ str_starts_with($r, 'lots') ? 'active' : '' }}" href="{{ route('lots.index') }}">Lotes</a>
-            <a class="nav-link {{ str_starts_with($r, 'medicines') ? 'active' : '' }}" href="{{ route('medicines.index') }}">Medicamentos</a>
-            <div class="sec">Operación</div>
-            <a class="nav-link {{ str_starts_with($r, 'animals') ? 'active' : '' }}" href="{{ route('animals.index') }}">Animales</a>
-            <a class="nav-link {{ str_starts_with($r, 'weighings') ? 'active' : '' }}" href="{{ route('weighings.index') }}">Pesajes</a>
-            <div class="sec">Configuración</div>
-            <a class="nav-link {{ str_starts_with($r, 'parameters') ? 'active' : '' }}" href="{{ route('parameters.index') }}">Parámetros del Core</a>
+            @if ($role === 'admin')
+                <a class="nav-link {{ $r === 'dashboard' ? 'active' : '' }}" href="{{ route('dashboard') }}">Inicio</a>
+            @endif
+
+            <div class="sec">Core · Rendimiento</div>
+            @if (in_array($role, ['admin', 'vet']))
+                <a class="nav-link {{ $r === 'performance.index' ? 'active' : '' }}" href="{{ route('performance.index') }}">Panel de rendimiento</a>
+                <a class="nav-link {{ str_starts_with($r, 'treatments') ? 'active' : '' }}" href="{{ route('treatments.index') }}">Tratamientos</a>
+            @endif
+            @if (in_array($role, ['admin', 'operator']))
+                <a class="nav-link {{ str_starts_with($r, 'feedings') ? 'active' : '' }}" href="{{ route('feedings.index') }}">Alimentación</a>
+                <a class="nav-link {{ str_starts_with($r, 'weighings') ? 'active' : '' }}" href="{{ route('weighings.index') }}">Pesajes</a>
+            @endif
+
+            @if ($role === 'admin')
+                <div class="sec">Administración</div>
+                <a class="nav-link {{ str_starts_with($r, 'animals') ? 'active' : '' }}" href="{{ route('animals.index') }}">Animales</a>
+                <a class="nav-link {{ str_starts_with($r, 'breeds') ? 'active' : '' }}" href="{{ route('breeds.index') }}">Razas</a>
+                <a class="nav-link {{ str_starts_with($r, 'stages') ? 'active' : '' }}" href="{{ route('stages.index') }}">Etapas de engorde</a>
+                <a class="nav-link {{ str_starts_with($r, 'feeds') ? 'active' : '' }}" href="{{ route('feeds.index') }}">Alimentos</a>
+                <a class="nav-link {{ str_starts_with($r, 'lots') ? 'active' : '' }}" href="{{ route('lots.index') }}">Lotes</a>
+                <a class="nav-link {{ str_starts_with($r, 'medicines') ? 'active' : '' }}" href="{{ route('medicines.index') }}">Medicamentos</a>
+                <a class="nav-link {{ str_starts_with($r, 'parameters') ? 'active' : '' }}" href="{{ route('parameters.index') }}">Parámetros del Core</a>
+            @endif
         </nav>
     </aside>
 

@@ -22,7 +22,7 @@ class AuthController extends Controller
         if (Auth::attempt($credentials + ['is_active' => true], $request->boolean('remember'))) {
             $request->session()->regenerate();
 
-            return redirect()->intended(route('dashboard'));
+            return redirect()->intended(route($request->user()->homeRoute()));
         }
 
         return back()->withErrors(['email' => 'Correo o contraseña incorrectos.'])->onlyInput('email');
