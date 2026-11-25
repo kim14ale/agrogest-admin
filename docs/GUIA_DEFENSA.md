@@ -11,7 +11,7 @@ AgroGest tiene dos partes:
 | Parte | Qué hace | Estado |
 |---|---|---|
 | **Administración** (esta entrega) | Pantallas para registrar los datos: razas, etapas, alimentos, lotes, medicamentos, animales, pesajes y parámetros | ✅ Hecha |
-| **Core** (Motor de Rendimiento del Engorde) | Fórmulas que usan esos datos: GDP, ración, dosis, ICS, IEE y punto óptimo de venta | La **GDP** ya funciona; el resto es la siguiente entrega |
+| **Core** (Motor de Rendimiento del Engorde) | Fórmulas que usan esos datos: GDP, ración, dosis, ICS, IEE y punto óptimo de venta | ✅ Avance: las 5 fórmulas funcionan (ver sección 12) |
 
 > **Frase para la defensa:** "La administración es la puerta de entrada de los datos del Core. Si un dato entra mal, todas las fórmulas fallan; por eso los datos sensibles se validan en el servidor."
 
@@ -300,3 +300,54 @@ SQLite es un solo archivo y facilita el despliegue gratuito. El código es el mi
 | `novalidate` | Atributo que desactiva la validación del navegador |
 | Commit | Una "foto" guardada del código en Git |
 | Deploy | Publicar la aplicación en internet |
+
+---
+
+## 12. Avance del Core: qué se hizo y cómo demostrarlo
+
+### Qué se programó
+
+| Pieza | Archivo | Para qué |
+|---|---|---|
+| Motor de cálculo | `app/Services/PerformanceService.php` | Las 5 fórmulas del documento, con fecha de corte |
+| Panel de rendimiento | `PerformanceController.php` + `resources/views/core/performance.blade.php` | IEE y recomendación de todos los animales |
+| Ficha del animal | `AnimalController@show` + `core/animal.blade.php` | Todos los cálculos de un animal |
+| Tratamientos | `TreatmentController.php` + `TreatmentRequest.php` + `core/treatments/` | Dosis exacta, retiro, intervalo, stock e ICS |
+| Alimentación | `FeedingController.php` + `FeedingRequest.php` + `core/feedings/` | Ración por lote y alimento entregado |
+| Roles | `app/Http/Middleware/EnsureRole.php` + `routes/web.php` | Admin: todo · Veterinario: panel y tratamientos · Operario: pesajes y alimentación |
+
+### Cómo se conectan las fórmulas
+
+```
+Pesaje ──► GDP (regresión) ──► Factor de ajuste ──► Ración ──► Costo diario ──┐
+   │                                                                            ├──► Punto óptimo de venta
+   ├──► Dosis exacta ──► ICS ──► Salud (S) ──┐                Ingreso diario ──┘
+   │                     Retiro ─────────────┼──────────────► bloquea la venta
+Alimentación ──► Conversión alimenticia (A) ─┤
+Costos ──► Margen (E) ───────────────────────┴──► IEE (0–100) y clasificación
+```
+
+### Demostración del avance (3 minutos)
+
+1. **Panel de rendimiento:** aparecen los 4 tipos de recomendación: NOV-008 *Listo para venta*, NOV-015 *Continuar engorde*, NOV-019 *Bloqueado por retiro* y NOV-022 *Vender ahora*.
+2. **Ficha de NOV-015:** los mismos números del documento (GDP 0.81, ración 31.2 kg, ICS 1.95, IEE 85.0, faltan 117 días).
+3. **Ficha de NOV-022:** engorda solo 0.31 kg/día; su alimento cuesta $1.08 al día y solo gana $0.72: el sistema recomienda venderlo.
+4. **Registrar tratamiento:** L-02 → NOV-015 → Ivermectina. Antes de guardar, Vue muestra la dosis 35.6 ml, el retiro de 28 días y el ICS 1.95 → 2.95. Al guardar, NOV-015 pasa a *Bloqueado por retiro* en el panel.
+5. **Alimentación:** la ración diaria recomendada de cada lote.
+
+### Preguntas probables del avance
+
+**¿Por qué los números cambian si registro un pesaje?**
+Porque todo sale del pesaje: la GDP cambia, eso cambia el factor de ajuste, la ración, el costo diario, el IEE y la recomendación.
+
+**¿Por qué el ICS baja con el tiempo?**
+Porque cada medicamento "pesa" menos cada día: `e^(−0.05·t)`. Un antibiótico de ayer pesa casi 3; uno de hace dos semanas, la mitad.
+
+**¿Quién calcula la dosis?**
+El servidor, con el último peso del animal. El veterinario no la escribe: así no se puede aplicar de más ni de menos.
+
+**¿Por qué los datos de ejemplo tienen fechas de hoy?**
+El seeder usa fechas relativas (el animal ingresó hace 45 días), para que la demostración siempre dé los números del documento.
+
+**¿Qué falta?**
+El registro de ventas, la tarea diaria automática y la gráfica de peso.

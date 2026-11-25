@@ -10,8 +10,9 @@ Este repositorio contiene la **Administración** que alimenta al **Core** del pr
 
 | Usuario | Correo | Contraseña |
 |---|---|---|
-| Administradora | `admin@agrogest.com` | `Admin2026*` |
-| Veterinario (sin acceso al admin) | `vet@agrogest.com` | `Vet2026*` |
+| Administradora (todo) | `admin@agrogest.com` | `Admin2026*` |
+| Veterinario (panel y tratamientos) | `vet@agrogest.com` | `Vet2026*` |
+| Operario (pesajes y alimentación) | `operario@agrogest.com` | `Op2026*` |
 
 ---
 
@@ -35,6 +36,46 @@ Este repositorio contiene la **Administración** que alimenta al **Core** del pr
 | Animales | Arete, raza, lote, peso y costo de ingreso, peso objetivo | Punto de partida de todas las fórmulas |
 | Pesajes | Peso y fecha de cada animal | **GDP por regresión lineal** (ya se muestra en la lista de animales) |
 | Parámetros del Core | Precio en pie, umbral del ICS, λ, margen objetivo, cambio máximo diario de peso | Constantes de las fórmulas |
+
+---
+
+## ⚙️ Core: Motor de Rendimiento del Engorde (avance)
+
+Archivo principal: **`app/Services/PerformanceService.php`**. Implementa los 5 cálculos del Documento de Análisis:
+
+| # | Cálculo | Fórmula | Dónde se ve |
+|---|---|---|---|
+| 1 | Ganancia diaria de peso (GDP) | Regresión lineal: `[n·Σ(d·p) − Σd·Σp] ÷ [n·Σd² − (Σd)²]` | Panel, ficha, animales |
+| 2 | Ración ajustada | `Peso × %Consumo × Factor`, con `Factor = 1 + 0.5 × (1 − GDP ÷ GDP esperada)` entre 0.90 y 1.15 | Alimentación, ficha |
+| 3 | Dosis, retiro e ICS | `Dosis = mín(Peso × dosis/kg ; dosis máx)` · `ICS = Σ wᵢ · e^(−λ·tᵢ)` | Tratamientos |
+| 4 | Índice de Eficiencia (IEE) | `100 × (0.35·C + 0.30·A + 0.20·S + 0.15·E)` | Panel, ficha |
+| 5 | Punto óptimo de venta | Ingreso diario (`GDP × precio`) vs. costo diario (`ración × costo/kg`) | Panel, ficha |
+
+### Módulos del Core
+
+| Módulo | Rol | Qué hace |
+|---|---|---|
+| **Panel de rendimiento** | Admin, veterinario | IEE, clasificación y recomendación de venta de cada animal, con filtros por fecha y lote |
+| **Ficha del animal** | Admin, veterinario | Todos los cálculos de un animal: GDP, ración, ICS, IEE, costos y recomendación |
+| **Tratamientos** | Admin, veterinario | Calcula la dosis según el peso, el costo y el fin del retiro; valida intervalo mínimo, stock e ICS |
+| **Alimentación** | Admin, operario | Ración diaria recomendada por lote y registro del alimento entregado (descuenta stock) |
+| **Pesajes** | Admin, operario | Alimentan la regresión de la GDP |
+
+### Validaciones del Core en el back-end
+
+- **Tratamientos** (`TreatmentRequest.php`): animal del lote y en engorde, fecha válida, **intervalo mínimo** entre dosis, **stock** suficiente y, si el **ICS supera el umbral**, el veterinario debe confirmar la revisión. La dosis, el costo y el fin del retiro los calcula el servidor; el usuario no los escribe.
+- **Alimentación** (`FeedingRequest.php`): el lote debe tener animales y la cantidad no puede superar el stock.
+
+### Ejemplo verificable (NOV-015)
+
+Los datos de ejemplo usan fechas relativas a hoy, así que siempre dan los números del documento:
+GDP **0.81 kg/día** · ración **31.2 kg** · ICS **1.95** · CA **10.63** · IEE **85.0 (Eficiente)** · **Continuar engorde, faltan 117 días**.
+
+### Pendiente para la entrega final
+
+- Registro de **ventas** (bloqueado si hay retiro activo).
+- **Tarea programada diaria** que actualice el estado de los animales.
+- Gráfica de evolución del peso en la ficha.
 
 ---
 
