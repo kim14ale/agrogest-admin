@@ -25,6 +25,7 @@
                         'Lotes' => 'Repartir el alimento por corral',
                         'Medicamentos' => 'Dosis exacta, período de retiro e ICS',
                         'Animales' => 'Peso de ingreso, costo y peso objetivo',
+                        'Usuarios' => 'Quién registra cada dato (roles y permisos)',
                     ])
                     @foreach ($catalogs as [$name, $count, $route])
                         <tr>

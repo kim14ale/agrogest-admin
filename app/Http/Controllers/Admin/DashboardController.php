@@ -18,9 +18,9 @@ class DashboardController extends Controller
         return view('admin.dashboard', [
             'counts' => [
                 'Animales en engorde' => Animal::where('status', Animal::STATUS_FATTENING)->count(),
-                'Lotes' => Lot::count(),
-                'Pesajes registrados' => Weighing::count(),
-                'Medicamentos' => Medicine::count(),
+                'Listos para venta' => Animal::where('status', Animal::STATUS_READY)->count(),
+                'Animales vendidos' => \App\Models\Sale::count(),
+                'Usuarios activos' => \App\Models\User::where('is_active', true)->count(),
             ],
             'catalogs' => [
                 ['Razas', Breed::count(), 'breeds.index'],
@@ -29,6 +29,7 @@ class DashboardController extends Controller
                 ['Lotes', Lot::count(), 'lots.index'],
                 ['Medicamentos', Medicine::count(), 'medicines.index'],
                 ['Animales', Animal::count(), 'animals.index'],
+                ['Usuarios', \App\Models\User::count(), 'users.index'],
             ],
             'lastWeighings' => Weighing::with('animal.lot')->latest()->take(5)->get(),
         ]);

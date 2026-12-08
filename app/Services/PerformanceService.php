@@ -92,6 +92,30 @@ class PerformanceService
         return $den == 0 ? null : ($n * $sdp - $sd * $sp) / $den;
     }
 
+    /**
+     * Datos para la gráfica de la ficha: todos los pesajes y la recta de la
+     * regresión (peso = intercepto + GDP × día) calculada con la misma ventana.
+     */
+    public function regression(Animal $animal, ?CarbonInterface $asOf = null): array
+    {
+        $date = $this->asOf($asOf);
+        $from = $date->copy()->subDays(self::GDP_WINDOW_DAYS);
+        $all = [[0, $animal->entry_weight, $animal->entry_date->gte($from)]];
+        foreach ($animal->weighings as $w) {
+            if ($w->weighed_at->lte($date)) {
+                $all[] = [$animal->entry_date->diffInDays($w->weighed_at), (float) $w->weight_kg, $w->weighed_at->gte($from)];
+            }
+        }
+        $used = array_values(array_filter($all, fn ($p) => $p[2]));
+        $gdp = $this->calculateGdp($animal, $asOf);
+        $intercept = null;
+        if ($gdp !== null && count($used) > 0) {
+            $intercept = array_sum(array_column($used, 1)) / count($used) - $gdp * array_sum(array_column($used, 0)) / count($used);
+        }
+
+        return ['points' => $all, 'gdp' => $gdp, 'intercept' => $intercept];
+    }
+
     // ------------------------------------------------------------------
     // 2. Etapa y ración ajustada
     // ------------------------------------------------------------------
@@ -212,7 +236,7 @@ class PerformanceService
     {
         $date = $this->asOf($asOf);
         $lot = $animal->lot;
-        $lotAnimals = $lot->animals()->with('weighings')->get();
+        $lotAnimals = $lot->animals()->with(['weighings', 'sale'])->get();
 
         $feedings = Feeding::with('feed')
             ->where('lot_id', $lot->id)
@@ -223,8 +247,10 @@ class PerformanceService
         $dryMatter = $cost = 0;
         foreach ($feedings as $f) {
             // Animales que estaban en el corral ese día y su peso en esa fecha.
+            // (un animal vendido cuenta hasta el día de su venta; uno dado de baja no cuenta)
             $present = $lotAnimals->filter(fn ($a) => $a->entry_date->lte($f->fed_at)
-                && in_array($a->status, [Animal::STATUS_FATTENING, Animal::STATUS_READY]));
+                && $a->status !== Animal::STATUS_DOWN
+                && (! $a->sale || $a->sale->sold_at->gte($f->fed_at)));
             $total = $present->sum(fn ($a) => $this->weightAt($a, $f->fed_at));
             if ($total <= 0) {
                 continue;

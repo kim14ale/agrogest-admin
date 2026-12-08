@@ -31,7 +31,10 @@
                     <tr><td class="text-secondary">Ingreso</td><td class="text-end fw-semibold">{{ $animal->entry_date->format('d/m/Y') }} · {{ number_format($animal->entry_weight, 0) }} kg</td></tr>
                     <tr><td class="text-secondary">Peso objetivo</td><td class="text-end fw-semibold">{{ number_format($animal->target_weight, 0) }} kg</td></tr>
                     <tr><td class="text-secondary">Etapa</td><td class="text-end fw-semibold">{{ $s['ration']['stage']->name ?? '—' }}</td></tr>
-                    <tr><td class="text-secondary">Estado</td><td class="text-end"><span class="badge text-bg-primary">{{ $animal->status }}</span></td></tr>
+                    <tr><td class="text-secondary">Estado</td><td class="text-end"><span class="badge text-bg-{{ $animal->status === 'Vendido' ? 'secondary' : ($animal->status === 'Listo para venta' ? 'success' : 'primary') }}">{{ $animal->status }}</span></td></tr>
+                    @if ($animal->sale)
+                        <tr><td class="text-secondary">Venta</td><td class="text-end fw-semibold">{{ $animal->sale->code }} · {{ $animal->sale->sold_at->format('d/m/Y') }} · ${{ number_format($animal->sale->total, 2) }}</td></tr>
+                    @endif
                 </table>
             </div></div>
         </div>
@@ -77,6 +80,14 @@
             </div></div>
         </div>
     </div>
+
+    {{-- Gráfica de pesajes --}}
+    @if ($animal->weighings->isNotEmpty())
+        <div class="card mb-3"><div class="card-body">
+            <h2 class="h6 fw-semibold mb-2">Evolución del peso y GDP</h2>
+            <x-weight-chart :reg="$reg" :target="$animal->target_weight" />
+        </div></div>
+    @endif
 
     {{-- Tratamientos --}}
     <div class="card"><div class="card-body">

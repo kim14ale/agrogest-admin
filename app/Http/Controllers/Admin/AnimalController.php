@@ -29,9 +29,9 @@ class AnimalController extends Controller
     /** Ficha del animal: todos los cálculos del Core para un animal. */
     public function show(Animal $animal)
     {
-        $animal->load(['breed', 'lot.feed', 'weighings', 'treatments.medicine']);
+        $animal->load(['breed', 'lot.feed', 'weighings', 'treatments.medicine', 'sale']);
 
-        return view('core.animal', ['s' => $this->core->summary($animal), 'animal' => $animal]);
+        return view('core.animal', ['s' => $this->core->summary($animal), 'reg' => $this->core->regression($animal), 'animal' => $animal]);
     }
 
     public function create()
