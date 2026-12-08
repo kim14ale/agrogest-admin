@@ -21,6 +21,10 @@ if [ "$(php artisan db:table-count 2>/dev/null || echo 0)" = "0" ]; then
     php artisan db:seed --force
 fi
 
+# Tarea diaria del Core: se ejecuta al arrancar y luego el planificador la repite cada día.
+php artisan core:actualizar || true
+php artisan schedule:work > /proc/1/fd/1 2>&1 &
+
 php artisan config:cache
 php artisan route:cache
 php artisan view:cache
