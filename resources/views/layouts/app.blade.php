@@ -38,6 +38,7 @@
             <div class="sec">Core · Rendimiento</div>
             @if (in_array($role, ['admin', 'vet']))
                 <a class="nav-link {{ $r === 'performance.index' ? 'active' : '' }}" href="{{ route('performance.index') }}">Panel de rendimiento</a>
+                <a class="nav-link {{ $r === 'performance.review' ? 'active' : '' }}" href="{{ route('performance.review') }}">Animales en revisión</a>
                 <a class="nav-link {{ str_starts_with($r, 'treatments') ? 'active' : '' }}" href="{{ route('treatments.index') }}">Tratamientos</a>
             @endif
             @if (in_array($role, ['admin', 'operator']))
@@ -46,7 +47,12 @@
             @endif
 
             @if ($role === 'admin')
+                <a class="nav-link {{ str_starts_with($r, 'sales') ? 'active' : '' }}" href="{{ route('sales.index') }}">Ventas</a>
+            @endif
+
+            @if ($role === 'admin')
                 <div class="sec">Administración</div>
+                <a class="nav-link {{ str_starts_with($r, 'users') ? 'active' : '' }}" href="{{ route('users.index') }}">Usuarios</a>
                 <a class="nav-link {{ str_starts_with($r, 'animals') ? 'active' : '' }}" href="{{ route('animals.index') }}">Animales</a>
                 <a class="nav-link {{ str_starts_with($r, 'breeds') ? 'active' : '' }}" href="{{ route('breeds.index') }}">Razas</a>
                 <a class="nav-link {{ str_starts_with($r, 'stages') ? 'active' : '' }}" href="{{ route('stages.index') }}">Etapas de engorde</a>

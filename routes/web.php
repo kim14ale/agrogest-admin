@@ -30,9 +30,17 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->group(function () {
     Route::resource('lots', Admin\LotController::class)->except('show');
     Route::resource('medicines', Admin\MedicineController::class)->except('show');
     Route::resource('animals', Admin\AnimalController::class)->except('show');
+    Route::resource('users', Admin\UserController::class)->except('show');
 
     Route::get('parameters', [Admin\ParameterController::class, 'index'])->name('parameters.index');
     Route::put('parameters', [Admin\ParameterController::class, 'update'])->name('parameters.update');
+
+    // Ventas (Core): solo el administrador registra ventas.
+    Route::get('sales/preview', [Admin\SaleController::class, 'preview'])->name('sales.preview');
+    Route::resource('sales', Admin\SaleController::class)->only(['index', 'create', 'store', 'destroy']);
+
+    // Ejecutar ahora la tarea programada diaria del Core.
+    Route::post('performance/run', [Admin\PerformanceController::class, 'run'])->name('performance.run');
 });
 
 /*
@@ -53,7 +61,8 @@ Route::middleware(['auth', 'role:admin,operator'])->prefix('admin')->group(funct
 
 // Veterinario y administrador: panel de rendimiento, ficha del animal y tratamientos.
 Route::middleware(['auth', 'role:admin,vet'])->prefix('admin')->group(function () {
-    Route::get('performance', Admin\PerformanceController::class)->name('performance.index');
+    Route::get('performance', [Admin\PerformanceController::class, 'index'])->name('performance.index');
+    Route::get('review', [Admin\PerformanceController::class, 'review'])->name('performance.review');
     Route::get('animals/{animal}', [Admin\AnimalController::class, 'show'])->name('animals.show');
     Route::get('treatments/preview', [Admin\TreatmentController::class, 'preview'])->name('treatments.preview');
     Route::resource('treatments', Admin\TreatmentController::class)->only(['index', 'create', 'store', 'destroy']);
