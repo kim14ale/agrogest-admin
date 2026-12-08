@@ -100,7 +100,7 @@ class DatabaseSeeder extends Seeder
 
         // Alimento entregado cada 15 días (kg de ensilaje). Con estas cantidades,
         // al NOV-015 le corresponden 382.5 kg de materia seca, como en el documento.
-        foreach ([[$l2, [1650, 1660, 1677.89]], [$l1, [870, 880, 883]]] as [$lot, $qs]) {
+        foreach ([[$l2, [1650, 1660, 1677.90]], [$l1, [1355, 1353, 883]]] as [$lot, $qs]) {
             foreach ($qs as $i => $q) {
                 Feeding::create(['lot_id' => $lot->id, 'feed_id' => $silage->id, 'quantity_kg' => $q, 'fed_at' => $day(15 * ($i + 1)), 'user_id' => $operator->id]);
             }
@@ -112,6 +112,10 @@ class DatabaseSeeder extends Seeder
             ['NOV-015', 'Ivermectina 1 %', 5, 'Desparasitación de ingreso'],
             ['NOV-015', 'Ceftiofur 5 %', 35, 'Neumonía leve'],
             ['NOV-019', 'Oxitetraciclina LA', 40, 'Pododermatitis'],
+            // NOV-012 recibió varios medicamentos seguidos: su ICS supera 6 → "En revisión".
+            ['NOV-012', 'Ceftiofur 5 %', 39, 'Neumonía'],
+            ['NOV-012', 'Meloxicam 2 %', 43, 'Fiebre e inflamación'],
+            ['NOV-012', 'Oxitetraciclina LA', 43, 'Neumonía recurrente'],
         ] as [$tag, $med, $d, $diag]) {
             $a = $created[$tag]->fresh('weighings');
             $m = Medicine::where('name', $med)->first();
@@ -121,5 +125,19 @@ class DatabaseSeeder extends Seeder
                 'applied_at' => $applied, 'dose_applied' => round($dose, 2), 'cost' => round($dose * $m->unit_cost, 2),
                 'withdrawal_until' => $core->withdrawalUntil($applied, $m)]);
         }
+
+        // Venta histórica: NOV-001 ingresó hace 130 días y se vendió hace 10 días.
+        $sold = Animal::create(['tag_number' => 'NOV-001', 'sex' => 'Macho', 'entry_date' => Carbon::today()->subDays(130)->toDateString(),
+            'entry_weight' => 380, 'purchase_cost' => 665, 'target_weight' => 460, 'status' => Animal::STATUS_SOLD,
+            'breed_id' => Breed::where('name', 'Charolais')->value('id'), 'lot_id' => $l1->id]);
+        foreach ([[100, 412], [70, 436], [40, 452], [10, 465]] as [$ago, $w]) {
+            Weighing::create(['animal_id' => $sold->id, 'weighed_at' => Carbon::today()->subDays($ago)->toDateString(), 'weight_kg' => $w, 'user_id' => $operator->id]);
+        }
+        \App\Models\Sale::create(['code' => 'VTA-0001', 'buyer_name' => 'Camal Municipal de Quito', 'buyer_id_number' => '1790900002001',
+            'weight_kg' => 465, 'price_per_kg' => 2.30, 'total' => round(465 * 2.30, 2), 'sold_at' => Carbon::today()->subDays(10)->toDateString(),
+            'animal_id' => $sold->id, 'user_id' => $admin->id]);
+
+        // La tarea diaria del Core actualiza los estados (por ejemplo, NOV-008 pasa a "Listo para venta").
+        \Illuminate\Support\Facades\Artisan::call('core:actualizar');
     }
 }
