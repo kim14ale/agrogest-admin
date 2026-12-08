@@ -6,7 +6,8 @@ Este repositorio contiene la **Administración** que alimenta al **Core** del pr
 > **Core aprobado:** a partir de los pesajes, la alimentación y los tratamientos, el sistema calcula la ganancia diaria de peso (regresión lineal), la ración ajustada, la dosis exacta de medicamentos, el índice de carga sanitaria, el Índice de Eficiencia del Engorde (IEE) y el punto óptimo de venta.
 > La administración registra los datos con los que trabajan esas fórmulas.
 
-**Demo:** `https://<tu-servicio>.onrender.com` (ver [Despliegue](#despliegue))
+**Demo:** [https://agrogest-admin.onrender.com](https://agrogest-admin.onrender.com)  
+**Repositorio:** [https://github.com/kim14ale/agrogest-admin](https://github.com/kim14ale/agrogest-admin)
 
 | Usuario | Correo | Contraseña |
 |---|---|---|
@@ -156,7 +157,7 @@ public/js/vue.global.prod.js     → Vue 3
 Requisitos: PHP 8.2 o superior, Composer y Git. En Windows lo más simple es instalar **[Laragon](https://laragon.org)**, que ya incluye PHP y Composer.
 
 ```bash
-git clone https://github.com/<tu-usuario>/agrogest-admin.git
+git clone https://github.com/kim14ale/agrogest-admin.git
 cd agrogest-admin
 composer install
 cp .env.example .env          # en Windows (cmd): copy .env.example .env
@@ -192,7 +193,7 @@ El proyecto incluye `Dockerfile`, `docker/start.sh` y `render.yaml`.
 
 1. Crear una cuenta en [render.com](https://render.com) con GitHub.
 2. **New → Blueprint** y elegir este repositorio. Render lee `render.yaml`.
-3. Esperar a que termine el build (5 a 10 minutos) y abrir la URL `https://agrogest-admin-xxxx.onrender.com`.
+3. Esperar a que termine el build (5 a 10 minutos) y abrir la URL del servicio (en este proyecto: `https://agrogest-admin.onrender.com`).
 
 Al arrancar, `docker/start.sh` crea la base SQLite, ejecuta las migraciones y carga los datos de ejemplo si la base está vacía.
 
@@ -202,4 +203,5 @@ Al arrancar, `docker/start.sh` crea la base SQLite, ejecuta las migraciones y ca
 
 ## Autora
 
+Kimberlly Ramos · Universidad de las Américas (UDLA)  
 Proyecto universitario · Ingeniería Web · 2026
