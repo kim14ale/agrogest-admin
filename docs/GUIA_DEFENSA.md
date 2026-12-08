@@ -11,7 +11,7 @@ AgroGest tiene dos partes:
 | Parte | Qué hace | Estado |
 |---|---|---|
 | **Administración** (esta entrega) | Pantallas para registrar los datos: razas, etapas, alimentos, lotes, medicamentos, animales, pesajes y parámetros | ✅ Hecha |
-| **Core** (Motor de Rendimiento del Engorde) | Fórmulas que usan esos datos: GDP, ración, dosis, ICS, IEE y punto óptimo de venta | ✅ Avance: las 5 fórmulas funcionan (ver sección 12) |
+| **Core** (Motor de Rendimiento del Engorde) | Fórmulas que usan esos datos: GDP, ración, dosis, ICS, IEE y punto óptimo de venta | ✅ Completo: las 5 fórmulas y todos los módulos (secciones 12 y 13) |
 
 > **Frase para la defensa:** "La administración es la puerta de entrada de los datos del Core. Si un dato entra mal, todas las fórmulas fallan; por eso los datos sensibles se validan en el servidor."
 
@@ -349,5 +349,38 @@ El servidor, con el último peso del animal. El veterinario no la escribe: así 
 **¿Por qué los datos de ejemplo tienen fechas de hoy?**
 El seeder usa fechas relativas (el animal ingresó hace 45 días), para que la demostración siempre dé los números del documento.
 
-**¿Qué falta?**
-El registro de ventas, la tarea diaria automática y la gráfica de peso.
+
+---
+
+## 13. Entrega final: lo que se agregó para completar el alcance
+
+| Requisito del documento | Dónde está | Cómo demostrarlo |
+|---|---|---|
+| Gestionar usuarios y su rol | `UserController.php`, `UserRequest.php` | Usuarios → Nuevo: guardar vacío muestra los errores del servidor; Kim Ramos no puede quitarse el rol ni desactivarse |
+| Registrar venta; calcula el total y la bloquea si hay retiro | `SaleController.php`, `SaleRequest.php` | Ventas → Registrar: L-01 → NOV-019 aparece **"Venta bloqueada"**; NOV-008 se vende y el total lo calcula el servidor |
+| Cédula/RUC del comprador | `app/Rules/EcuadorianId.php` | 1710034066 → "dígito verificador no coincide"; 1710034065 → válida |
+| Animales marcados para revisión | `PerformanceController@review` | Menú → Animales en revisión: NOV-012 con ICS 6.75 en rojo |
+| Panel con CA | `core/performance.blade.php` | Columna CA (NOV-015 = 10.63) |
+| Tarea programada diaria | `app/Console/Commands/CoreDailyUpdate.php`, `routes/console.php` | Botón "Ejecutar tarea diaria ahora" o `php artisan core:actualizar` |
+| Historial de pesajes con su GDP | `components/weight-chart.blade.php` | Ficha del NOV-015: puntos, recta de la regresión y proyección a 450 kg |
+
+### Cómo valida la cédula el sistema (módulo 10)
+
+1. Los 2 primeros dígitos deben ser una provincia (01 a 24, o 30).
+2. Los 9 primeros dígitos se multiplican alternando por 2 y 1; si un producto pasa de 9, se le resta 9.
+3. Se suman; el dígito verificador es `(10 − suma mod 10) mod 10` y debe ser igual al décimo dígito.
+4. El RUC de persona natural es la cédula + `001`. El de sociedades usa módulo 11 con coeficientes 4,3,2,7,6,5,4,3,2.
+
+### Preguntas probables de la entrega final
+
+**¿Qué pasa si intento vender un animal con medicamento en su cuerpo?**
+El servidor lo rechaza con "VENTA BLOQUEADA" y la fecha en que termina el retiro. La regla está en `SaleRequest::after()` y usa `PerformanceService::activeWithdrawal()`.
+
+**¿Quién calcula el total de la venta?**
+El servidor: `peso × precio`. El formulario solo muestra una vista previa con Vue 3.
+
+**¿Qué hace la tarea diaria?**
+Recalcula el ICS, el IEE y la recomendación de cada animal; pasa a "Listo para venta" a los que llegaron al peso objetivo sin retiro, devuelve a "En engorde" a los que tienen retiro, y cuenta los animales en revisión.
+
+**¿Por qué no se puede borrar al único administrador?**
+Porque el sistema quedaría sin nadie que pueda gestionar usuarios ni catálogos.

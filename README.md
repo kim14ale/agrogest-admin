@@ -39,7 +39,7 @@ Este repositorio contiene la **Administración** que alimenta al **Core** del pr
 
 ---
 
-## ⚙️ Core: Motor de Rendimiento del Engorde (avance)
+## ⚙️ Core: Motor de Rendimiento del Engorde
 
 Archivo principal: **`app/Services/PerformanceService.php`**. Implementa los 5 cálculos del Documento de Análisis:
 
@@ -60,22 +60,31 @@ Archivo principal: **`app/Services/PerformanceService.php`**. Implementa los 5 c
 | **Tratamientos** | Admin, veterinario | Calcula la dosis según el peso, el costo y el fin del retiro; valida intervalo mínimo, stock e ICS |
 | **Alimentación** | Admin, operario | Ración diaria recomendada por lote y registro del alimento entregado (descuenta stock) |
 | **Pesajes** | Admin, operario | Alimentan la regresión de la GDP |
+| **Animales en revisión** | Admin, veterinario | Animales con ICS sobre el umbral (muchos medicamentos en poco tiempo) |
+| **Ventas** | Admin | Calcula el total (peso × precio), valida la cédula/RUC del comprador y **bloquea la venta si hay retiro activo** |
+| **Tarea programada diaria** | Automática | `php artisan core:actualizar` (todos los días a las 00:05): recalcula ICS, IEE y recomendaciones, libera retiros y actualiza el estado de los animales |
+| **Usuarios** | Admin | Crear, editar, desactivar y eliminar usuarios con su rol |
 
 ### Validaciones del Core en el back-end
 
 - **Tratamientos** (`TreatmentRequest.php`): animal del lote y en engorde, fecha válida, **intervalo mínimo** entre dosis, **stock** suficiente y, si el **ICS supera el umbral**, el veterinario debe confirmar la revisión. La dosis, el costo y el fin del retiro los calcula el servidor; el usuario no los escribe.
 - **Alimentación** (`FeedingRequest.php`): el lote debe tener animales y la cantidad no puede superar el stock.
+- **Ventas** (`SaleRequest.php` + `app/Rules/EcuadorianId.php`): **venta bloqueada si hay período de retiro activo**; cédula (módulo 10) o RUC (módulo 10/11) del comprador con dígito verificador; peso de venta coherente con el último pesaje; animal en engorde y no vendido antes. El total lo calcula el servidor.
+- **Usuarios** (`UserRequest.php`): correo único, contraseña de 8+ caracteres con letras y números y confirmación; nadie puede desactivarse a sí mismo y el sistema nunca queda sin un administrador activo.
 
 ### Ejemplo verificable (NOV-015)
 
 Los datos de ejemplo usan fechas relativas a hoy, así que siempre dan los números del documento:
 GDP **0.81 kg/día** · ración **31.2 kg** · ICS **1.95** · CA **10.63** · IEE **85.0 (Eficiente)** · **Continuar engorde, faltan 117 días**.
 
-### Pendiente para la entrega final
+### Tarea programada diaria
 
-- Registro de **ventas** (bloqueado si hay retiro activo).
-- **Tarea programada diaria** que actualice el estado de los animales.
-- Gráfica de evolución del peso en la ficha.
+```bash
+php artisan core:actualizar     # ejecutarla manualmente
+php artisan schedule:work       # dejar corriendo el planificador (en local)
+```
+
+En el despliegue con Docker, `docker/start.sh` la ejecuta al arrancar y deja el planificador activo. El administrador también puede ejecutarla con el botón **"Ejecutar tarea diaria ahora"** del panel de rendimiento.
 
 ---
 
